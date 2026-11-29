@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]          # runs again after every merge into main
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit:
+    name: Unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -m unit -v
+
+  ui:
+    name: UI tests (${{ matrix.browser }})
+    needs: unit
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chrome, firefox]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run Selenium tests
+        run: >
+          pytest -m ui -v --browser ${{ matrix.browser }}
+          --html=reports/report-${{ matrix.browser }}.html --self-contained-html
+      - name: Upload reports and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-reports-${{ matrix.browser }}
+          path: reports/
+          if-no-files-found: ignore
